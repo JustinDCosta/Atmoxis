@@ -1,9 +1,7 @@
 "use client";
 
-import { AlertCircle, GripVertical, MapPin } from "lucide-react";
-import { motion } from "framer-motion";
+import { MotionConfig, Reorder } from "framer-motion";
 import {
-  type DragEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -19,22 +17,25 @@ import {
   buildWindSummary,
   fetchApproximateLocation,
   fetchWeatherReport,
+  formatShortTime,
   reverseGeocodeLocation,
   searchLocations,
 } from "@/lib/weather";
 import type { GeocodedLocation, WeatherReport } from "@/lib/weather";
-import { cn } from "@/lib/utils";
+import {
+  useHydrated,
+  useMotionEnabled,
+  useSyncMotionAttribute,
+} from "@/lib/client-preferences";
 
+import { AlertIcon, CloseIcon, RefreshIcon } from "@/components/ui/icons";
 import { AirQualityCard } from "@/components/weather/air-quality-card";
 import { CurrentWeatherCard } from "@/components/weather/current-weather-card";
 import { DailyForecast } from "@/components/weather/daily-forecast";
 import { DashboardSkeleton } from "@/components/weather/dashboard-skeleton";
 import { HourlyForecast } from "@/components/weather/hourly-forecast";
-import { SearchInput } from "@/components/weather/search-input";
-import { GlassPanel } from "@/components/ui/glass-panel";
-import { SectionHeading } from "@/components/ui/section-heading";
-import { TemperatureToggle } from "@/components/ui/temperature-toggle";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { SectionFrame } from "@/components/weather/section-frame";
+import { SiteHeader } from "@/components/weather/site-header";
 import {
   type DashboardWidgetId,
   useWeatherPreferences,
@@ -52,13 +53,21 @@ const FALLBACK_LOCATION: GeocodedLocation = {
   timezone: "Europe/Paris",
 };
 
-const BASE_WIDGET_ORDER: DashboardWidgetId[] = [
+const ALL_WIDGETS: DashboardWidgetId[] = [
   "hourly",
   "daily",
   "insights",
   "air-quality",
   "saved",
 ];
+
+const SECTION_COPY: Record<DashboardWidgetId, { label: string; note: string }> = {
+  hourly: { label: "Next 24 hours", note: "Temperature line with the chance of rain under it." },
+  daily: { label: "The week", note: "Each bar spans the low to the high, on one shared scale." },
+  insights: { label: "Notes", note: "What the numbers mean for going out." },
+  "air-quality": { label: "Air", note: "US AQI, from the nearest model grid point." },
+  saved: { label: "Saved places", note: "Switch between the places you check most." },
+};
 
 function formatLocation(location: GeocodedLocation): string {
   const region = location.region ? `${location.region}, ` : "";
@@ -89,24 +98,6 @@ function buildSearchAttempts(query: string): string[] {
   return Array.from(new Set(candidates.filter((entry) => entry.length >= 2)));
 }
 
-function reorderWidgets(
-  items: DashboardWidgetId[],
-  draggedId: DashboardWidgetId,
-  targetId: DashboardWidgetId,
-): DashboardWidgetId[] {
-  const sourceIndex = items.indexOf(draggedId);
-  const targetIndex = items.indexOf(targetId);
-
-  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) {
-    return items;
-  }
-
-  const next = [...items];
-  const [moved] = next.splice(sourceIndex, 1);
-  next.splice(targetIndex, 0, moved);
-  return next;
-}
-
 export function WeatherDashboard() {
   const {
     activeLocation,
@@ -119,7 +110,12 @@ export function WeatherDashboard() {
     toggleSavedLocation,
     setTemperatureUnit,
     setWidgetOrder,
+    setMotionEnabled,
   } = useWeatherPreferences();
+
+  const hydrated = useHydrated();
+  const motionEnabled = useMotionEnabled();
+  useSyncMotionAttribute(motionEnabled, hydrated);
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodedLocation[]>([]);
@@ -129,15 +125,13 @@ export function WeatherDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [geoState, setGeoState] = useState<GeolocationState>("idle");
   const [locationHint, setLocationHint] = useState<string>(
-    "Allow location access for precise weather.",
+    "Looking for your location.",
   );
   const [emptySuggestionLabel, setEmptySuggestionLabel] = useState<string>();
-  const [draggingWidgetId, setDraggingWidgetId] =
-    useState<DashboardWidgetId | null>(null);
-  const [dragOverWidgetId, setDragOverWidgetId] =
-    useState<DashboardWidgetId | null>(null);
+  const [isArranging, setIsArranging] = useState(false);
 
   const requestRef = useRef<AbortController | null>(null);
+  const lastRequestedRef = useRef<GeocodedLocation | null>(null);
   const hasBooted = useRef(false);
   const suppressQuerySearchRef = useRef(false);
 
@@ -157,6 +151,7 @@ export function WeatherDashboard() {
 
       const controller = new AbortController();
       requestRef.current = controller;
+      lastRequestedRef.current = location;
       setIsLoading(true);
       setError(null);
 
@@ -193,7 +188,7 @@ export function WeatherDashboard() {
   const requestCurrentLocation = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setGeoState("unavailable");
-      setLocationHint("Device location is unavailable. Showing an approximate location.");
+      setLocationHint("Device location is unavailable, so this is an approximate location.");
       const fallback = await resolveFallbackLocation();
       setQuery(formatLocation(fallback));
       await loadLocation(fallback);
@@ -201,6 +196,7 @@ export function WeatherDashboard() {
     }
 
     setGeoState("active");
+    setLocationHint("Asking your browser for your location.");
 
     navigator.geolocation.getCurrentPosition(
       async ({ coords }) => {
@@ -234,7 +230,7 @@ export function WeatherDashboard() {
       async () => {
         setGeoState("denied");
         setLocationHint(
-          "Location permission is off. Showing an approximate location instead.",
+          "Location access is off, so this is an approximate location. Search for a city to change it.",
         );
         const fallback = await resolveFallbackLocation();
         setQuery(formatLocation(fallback));
@@ -253,6 +249,7 @@ export function WeatherDashboard() {
     hasBooted.current = true;
 
     if (activeLocation) {
+      setLocationHint("Showing the last place you looked at.");
       void loadLocation(activeLocation);
       setQuery(formatLocation(activeLocation));
       return;
@@ -297,13 +294,13 @@ export function WeatherDashboard() {
         setSuggestions(results);
         setEmptySuggestionLabel(
           results.length === 0
-            ? "No instant match yet. Press Search for an exact lookup."
+            ? "No instant match. Press Search for a wider lookup."
             : undefined,
         );
       } catch {
         if (!controller.signal.aborted) {
           setSuggestions([]);
-          setEmptySuggestionLabel("Search is temporarily unavailable.");
+          setEmptySuggestionLabel("Place search is not responding right now.");
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -323,7 +320,7 @@ export function WeatherDashboard() {
       suppressQuerySearchRef.current = true;
       setQuery(formatLocation(location));
       setSuggestions([]);
-      setLocationHint("Location updated.");
+      setLocationHint(`Showing ${location.name}.`);
       await loadLocation(location);
     },
     [loadLocation],
@@ -333,7 +330,7 @@ export function WeatherDashboard() {
     const normalized = query.trim();
 
     if (normalized.length < 2) {
-      setError("Type at least two characters to search for a city.");
+      setError("Type at least two letters of a city name.");
       return;
     }
 
@@ -360,15 +357,15 @@ export function WeatherDashboard() {
           }
         }
       } catch {
-        setError("Search is temporarily unavailable.");
+        setError("Place search is not responding right now. Try again in a moment.");
       } finally {
         setIsSearching(false);
       }
     }
 
     if (!candidate) {
-      setEmptySuggestionLabel("No reliable match yet. Try city name only, like Dhaka.");
-      setError("We could not find that place. Try a nearby city name.");
+      setEmptySuggestionLabel("No match yet. Try the city name on its own, like Dhaka.");
+      setError(`We could not find "${normalized}". Try a nearby city or check the spelling.`);
       return;
     }
 
@@ -376,227 +373,233 @@ export function WeatherDashboard() {
     await selectLocation(candidate);
   }, [query, selectLocation, suggestions]);
 
-  const visibleWidgetIds = useMemo(() => {
-    if (!report) return [] as DashboardWidgetId[];
-
-    return BASE_WIDGET_ORDER.filter((widgetId) => {
-      if (widgetId === "saved") {
-        return savedLocations.length > 0;
-      }
-
-      return true;
-    });
-  }, [report, savedLocations.length]);
-
   const orderedWidgetIds = useMemo(() => {
-    const preferred = widgetOrder.filter((widgetId) =>
-      visibleWidgetIds.includes(widgetId),
-    );
-    const missing = visibleWidgetIds.filter(
-      (widgetId) => !preferred.includes(widgetId),
-    );
-
+    const preferred = widgetOrder.filter((id) => ALL_WIDGETS.includes(id));
+    const missing = ALL_WIDGETS.filter((id) => !preferred.includes(id));
     return [...preferred, ...missing];
-  }, [visibleWidgetIds, widgetOrder]);
+  }, [widgetOrder]);
+
+  const moveWidget = useCallback(
+    (id: DashboardWidgetId, direction: -1 | 1) => {
+      const index = orderedWidgetIds.indexOf(id);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= orderedWidgetIds.length) return;
+
+      const next = [...orderedWidgetIds];
+      [next[index], next[target]] = [next[target], next[index]];
+      setWidgetOrder(next);
+    },
+    [orderedWidgetIds, setWidgetOrder],
+  );
+
+  const retry = useCallback(() => {
+    const target = lastRequestedRef.current ?? activeLocation;
+    if (target) {
+      void loadLocation(target);
+    } else {
+      void requestCurrentLocation();
+    }
+  }, [activeLocation, loadLocation, requestCurrentLocation]);
 
   const widgetContent = useMemo<Record<DashboardWidgetId, ReactNode>>(() => {
+    if (!report) {
+      return { hourly: null, daily: null, insights: null, "air-quality": null, saved: null };
+    }
+
     return {
-      hourly: report ? (
+      hourly: (
         <HourlyForecast
           hourly={report.hourly}
           timezone={report.location.timezone}
           temperatureUnit={temperatureUnit}
         />
-      ) : null,
-      daily: report ? (
+      ),
+      daily: (
         <DailyForecast
           daily={report.daily}
           timezone={report.location.timezone}
           temperatureUnit={temperatureUnit}
         />
-      ) : null,
-      insights: report ? (
-        <GlassPanel as="aside">
-          <SectionHeading
-            title="Weather Insights"
-            subtitle="A short human summary"
-          />
-          <ul className="mt-3 space-y-2 text-sm text-ink-muted">
-            <li className="rounded-xl border border-line/35 bg-card-elevated/55 px-3 py-2.5">
-              {buildFeelsLikeSummary(report)}
-            </li>
-            <li className="rounded-xl border border-line/35 bg-card-elevated/55 px-3 py-2.5">
-              {buildWindSummary(report)}
-            </li>
-            <li className="rounded-xl border border-line/35 bg-card-elevated/55 px-3 py-2.5">
-              {buildRainSummary(report)}
-            </li>
-            <li className="rounded-xl border border-line/35 bg-card-elevated/55 px-3 py-2.5">
-              {buildDaylightSummary(report)}
-            </li>
-          </ul>
-        </GlassPanel>
-      ) : null,
-      "air-quality": report ? <AirQualityCard airQuality={report.airQuality} /> : null,
-      saved:
-        report && savedLocations.length > 0 ? (
-          <GlassPanel as="section">
-            <SectionHeading title="Saved Locations" subtitle="Quick switch" />
-            <div className="mt-3 flex flex-wrap gap-2">
-              {savedLocations.map((location) => (
-                <button
-                  key={location.id}
-                  type="button"
-                  onClick={() => void selectLocation(location)}
-                  className="rounded-full border border-line/40 bg-card-elevated/55 px-3 py-1.5 text-sm text-ink transition hover:bg-card-elevated/75"
-                >
-                  {location.name}
-                </button>
-              ))}
-            </div>
-          </GlassPanel>
-        ) : null,
+      ),
+      insights: (
+        <ul className="space-y-2 text-ink">
+          <li>{buildFeelsLikeSummary(report)}</li>
+          <li>{buildWindSummary(report)}</li>
+          <li>{buildRainSummary(report)}</li>
+          <li>{buildDaylightSummary(report)}</li>
+        </ul>
+      ),
+      "air-quality": <AirQualityCard airQuality={report.airQuality} />,
+      saved: (
+        <div className="flex flex-wrap gap-2">
+          {savedLocations.map((location) => (
+            <button
+              key={location.id}
+              type="button"
+              onClick={() => void selectLocation(location)}
+              className="min-h-11 rounded-[var(--radius-control)] border border-rule px-3 text-sm"
+            >
+              {location.name}
+            </button>
+          ))}
+        </div>
+      ),
     };
   }, [report, savedLocations, selectLocation, temperatureUnit]);
 
-  const handleWidgetDrop = useCallback(
-    (targetWidgetId: DashboardWidgetId) => {
-      if (!draggingWidgetId) return;
-
-      const nextOrder = reorderWidgets(
-        orderedWidgetIds,
-        draggingWidgetId,
-        targetWidgetId,
-      );
-
-      setWidgetOrder(nextOrder);
-      setDraggingWidgetId(null);
-      setDragOverWidgetId(null);
-    },
-    [draggingWidgetId, orderedWidgetIds, setWidgetOrder],
-  );
-
-  const locationText = report ? formatLocation(report.location) : "Detecting location";
+  const statusText = isLoading && report ? "Updating the forecast…" : locationHint;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden py-5 md:py-8">
-      <div className="relative mx-auto flex w-full max-w-[1060px] min-w-0 flex-col gap-4 px-4 md:gap-5 md:px-6">
-        <header className="glass rounded-[var(--radius-xl)] p-4 md:p-5">
-          <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-            <div className="min-w-0">
-              <p className="text-sm uppercase tracking-[0.2em] text-ink-muted">Atmoxis</p>
-              <h1 className="display-type mt-1 text-2xl font-semibold text-ink md:text-3xl">
-                The Minimalist Weather App
-              </h1>
-            </div>
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-              <p className="inline-flex min-w-0 max-w-full items-center gap-1.5 truncate text-sm text-ink-muted md:max-w-[320px]">
-                <MapPin size={14} className="shrink-0" />
-                <span className="truncate">{locationText}</span>
-              </p>
-              <TemperatureToggle
-                unit={temperatureUnit}
-                onChange={setTemperatureUnit}
-              />
-              <ThemeToggle />
-            </div>
-          </div>
+    <MotionConfig reducedMotion={motionEnabled ? "never" : "always"}>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-[var(--radius-control)] focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
+      >
+        Skip to forecast
+      </a>
 
-          <SearchInput
-            value={query}
-            onValueChange={(nextValue) => {
-              setQuery(nextValue);
-              setError(null);
-            }}
-            onSubmit={submitSearch}
-            onUseLocation={() => void requestCurrentLocation()}
-            suggestions={suggestions}
-            onSelectSuggestion={(location) => void selectLocation(location)}
-            recentLocations={recentLocations}
-            onSelectRecent={(location) => void selectLocation(location)}
-            isSearching={isSearching}
-            emptySuggestionLabel={emptySuggestionLabel}
-          />
+      <SiteHeader
+        search={{
+          value: query,
+          onValueChange: (nextValue) => {
+            setQuery(nextValue);
+            setError(null);
+          },
+          onSubmit: () => void submitSearch(),
+          onUseLocation: () => void requestCurrentLocation(),
+          suggestions,
+          onSelectSuggestion: (location) => void selectLocation(location),
+          recentLocations,
+          onSelectRecent: (location) => void selectLocation(location),
+          isSearching,
+          isLocating: geoState === "active",
+          emptySuggestionLabel,
+        }}
+        unit={temperatureUnit}
+        onUnitChange={setTemperatureUnit}
+        motionEnabled={motionEnabled}
+        onMotionChange={setMotionEnabled}
+        statusText={statusText}
+      />
 
-          <p className="mt-2 text-xs text-ink-muted">
-            {locationHint} {isLoading && report ? "Refreshing weather..." : ""}
-            {!isLoading && !report ? ` Location status: ${geoState}.` : ""}
-          </p>
-        </header>
-
-        {isLoading && !report ? <DashboardSkeleton /> : null}
-
-        {error ? (
-          <GlassPanel
-            as="section"
-            className="border-red-400/40 bg-red-500/15"
+      <main id="main" className="mx-auto w-full max-w-[1180px] flex-1 px-4 md:px-8">
+        {error && report ? (
+          <div
             role="alert"
-            aria-live="polite"
+            className="mt-6 flex items-start gap-3 rounded-[var(--radius-control)] border border-signal/50 bg-signal/8 px-4 py-3 text-sm text-ink"
           >
-            <p className="flex items-start gap-2 text-sm text-danger">
-              <AlertCircle size={16} className="mt-0.5 shrink-0" />
-              <span>{error}</span>
-            </p>
-          </GlassPanel>
+            <AlertIcon size={18} className="mt-0.5 shrink-0 text-signal" />
+            <p className="flex-1">{error}</p>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="-my-2 -mr-2 inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] text-ink-soft hover:bg-sheet hover:text-ink"
+              aria-label="Dismiss message"
+            >
+              <CloseIcon size={16} />
+            </button>
+          </div>
         ) : null}
+
+        {error && !report ? (
+          <section
+            role="alert"
+            className="mx-auto my-20 max-w-xl text-center"
+            aria-labelledby="load-error-title"
+          >
+            <AlertIcon size={28} className="mx-auto text-signal" />
+            <h1 id="load-error-title" className="display-type mt-4 text-3xl text-ink">
+              The forecast did not load
+            </h1>
+            <p className="mt-3 text-ink-soft">{error}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-6 inline-flex h-11 items-center gap-2 rounded-[var(--radius-control)] bg-ink px-5 text-sm font-medium text-paper hover:opacity-85"
+            >
+              <RefreshIcon size={18} />
+              Try again
+            </button>
+          </section>
+        ) : null}
+
+        {!report && !error ? <DashboardSkeleton /> : null}
 
         {report ? (
-          <div className="grid grid-cols-1 gap-4 md:gap-5">
-            <CurrentWeatherCard
-              report={report}
-              isSaved={isSaved}
-              temperatureUnit={temperatureUnit}
-              onToggleSave={() => toggleSavedLocation(report.location)}
-            />
-
-            <div className="rounded-xl border border-line/35 bg-card-elevated/45 px-3 py-2 text-xs text-ink-muted">
-              Drag cards to arrange your dashboard in the order you like.
+          <>
+            <div id="now" className="scroll-mt-6 py-8">
+              <CurrentWeatherCard
+                report={report}
+                isSaved={isSaved}
+                temperatureUnit={temperatureUnit}
+                onToggleSave={() => toggleSavedLocation(report.location)}
+              />
             </div>
 
-            {orderedWidgetIds.map((widgetId, index) => {
-              const content = widgetContent[widgetId];
-              if (!content) return null;
+            <div className="flex items-center justify-between gap-4 border-t border-rule pt-4">
+              <p className="text-sm text-ink-soft">
+                {isArranging
+                  ? "Move sections with the arrows, or drag the handle."
+                  : "Sections below can be put in the order you prefer."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsArranging((value) => !value)}
+                aria-pressed={isArranging}
+                className="inline-flex h-11 shrink-0 items-center rounded-[var(--radius-control)] border border-rule px-4 text-sm font-medium text-ink transition-colors hover:border-rule-strong hover:bg-sheet active:bg-rule/60"
+              >
+                {isArranging ? "Done" : "Arrange sections"}
+              </button>
+            </div>
 
-              return (
-                <motion.div
-                  key={widgetId}
-                  draggable
-                  initial={{ opacity: 0, y: 12, scale: 0.992 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.34, delay: index * 0.04, ease: [0.22, 1, 0.36, 1] }}
-                  onDragStartCapture={(event: DragEvent<HTMLDivElement>) => {
-                    setDraggingWidgetId(widgetId);
-                    event.dataTransfer.effectAllowed = "move";
-                  }}
-                  onDragOverCapture={(event: DragEvent<HTMLDivElement>) => {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    setDragOverWidgetId(widgetId);
-                  }}
-                  onDropCapture={() => handleWidgetDrop(widgetId)}
-                  onDragEndCapture={() => {
-                    setDraggingWidgetId(null);
-                    setDragOverWidgetId(null);
-                  }}
-                  className={cn(
-                    "rounded-[var(--radius-xl)]",
-                    dragOverWidgetId === widgetId &&
-                      draggingWidgetId !== widgetId &&
-                      "ring-2 ring-accent/35",
-                  )}
+            <Reorder.Group
+              as="ol"
+              axis="y"
+              values={orderedWidgetIds}
+              onReorder={setWidgetOrder}
+              className={isArranging ? "mt-4 space-y-3" : ""}
+            >
+              {orderedWidgetIds.map((id, index) => (
+                <SectionFrame
+                  key={id}
+                  id={id}
+                  label={SECTION_COPY[id].label}
+                  note={SECTION_COPY[id].note}
+                  isArranging={isArranging}
+                  position={index}
+                  total={orderedWidgetIds.length}
+                  onMove={moveWidget}
                 >
-                  <div className="mb-1 flex justify-end">
-                    <span className="inline-flex items-center gap-1 rounded-full border border-line/40 bg-card-elevated/60 px-2 py-1 text-[0.68rem] uppercase tracking-[0.12em] text-ink-muted">
-                      <GripVertical size={12} /> Drag
-                    </span>
-                  </div>
-                  {content}
-                </motion.div>
-              );
-            })}
-          </div>
+                  {widgetContent[id]}
+                </SectionFrame>
+              ))}
+            </Reorder.Group>
+          </>
         ) : null}
-      </div>
-    </div>
+      </main>
+
+      <footer className="mt-10 border-t border-rule">
+        <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-2 px-4 py-6 text-[0.8125rem] text-ink-soft md:flex-row md:items-center md:justify-between md:px-8">
+          <p>
+            Forecast, geocoding and air quality data from{" "}
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="text-ink underline decoration-rule-strong underline-offset-4 hover:decoration-ink"
+            >
+              Open-Meteo
+            </a>
+            .
+          </p>
+          {report ? (
+            <p className="tabular">
+              Updated {formatShortTime(report.updatedAt, report.location.timezone)} local
+              time
+            </p>
+          ) : null}
+        </div>
+      </footer>
+    </MotionConfig>
   );
 }

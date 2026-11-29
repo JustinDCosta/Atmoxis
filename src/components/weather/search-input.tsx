@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock3, LoaderCircle, LocateFixed, Search } from "lucide-react";
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, useId, useState } from "react";
 
+import { ClockIcon, LocateIcon, PinIcon, SearchIcon } from "@/components/ui/icons";
 import type { GeocodedLocation } from "@/lib/weather";
 import { cn } from "@/lib/utils";
 
@@ -17,12 +17,12 @@ type SearchInputProps = {
   recentLocations: GeocodedLocation[];
   onSelectRecent: (location: GeocodedLocation) => void;
   isSearching: boolean;
+  isLocating?: boolean;
   emptySuggestionLabel?: string;
 };
 
-function locationLabel(location: GeocodedLocation): string {
-  const region = location.region ? `${location.region}, ` : "";
-  return `${location.name}, ${region}${location.country}`;
+function regionLine(location: GeocodedLocation): string {
+  return [location.region, location.country].filter(Boolean).join(", ");
 }
 
 export function SearchInput({
@@ -35,121 +35,200 @@ export function SearchInput({
   recentLocations,
   onSelectRecent,
   isSearching,
+  isLocating = false,
   emptySuggestionLabel,
 }: SearchInputProps) {
-  const [isFocused, setIsFocused] = useState(false);
+  const baseId = useId();
+  const inputId = `${baseId}-input`;
+  const listId = `${baseId}-list`;
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+
   const showRecent = value.trim().length < 2 && recentLocations.length > 0;
   const showSuggestions = value.trim().length >= 2;
-  const showDropdown = isFocused && (showSuggestions || showRecent);
+  const options = showRecent ? recentLocations : showSuggestions ? suggestions : [];
+  const mode: "recent" | "suggestions" = showRecent ? "recent" : "suggestions";
+  const hasPanel = isOpen && (showRecent || showSuggestions);
+  const safeActive = activeIndex < options.length ? activeIndex : -1;
 
-  function handleContainerBlur(event: FocusEvent<HTMLDivElement>) {
+  function choose(location: GeocodedLocation) {
+    if (mode === "recent") onSelectRecent(location);
+    else onSelectSuggestion(location);
+    setIsOpen(false);
+    setActiveIndex(-1);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setIsOpen(true);
+      if (options.length) setActiveIndex((safeActive + 1) % options.length);
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setIsOpen(true);
+      if (options.length)
+        setActiveIndex(safeActive <= 0 ? options.length - 1 : safeActive - 1);
+      return;
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (hasPanel && safeActive >= 0) {
+        choose(options[safeActive]);
+      } else {
+        setIsOpen(false);
+        onSubmit();
+      }
+      return;
+    }
+
+    if (event.key === "Escape" && isOpen) {
+      event.preventDefault();
+      setIsOpen(false);
+      setActiveIndex(-1);
+    }
+  }
+
+  function handleBlur(event: FocusEvent<HTMLDivElement>) {
     if (!event.currentTarget.contains(event.relatedTarget)) {
-      setIsFocused(false);
+      setIsOpen(false);
+      setActiveIndex(-1);
     }
   }
 
   return (
-    <div
-      className="relative flex w-full max-w-[620px] min-w-0 flex-col gap-2"
-      onFocus={() => setIsFocused(true)}
-      onBlur={handleContainerBlur}
-    >
-      <div className="glass flex min-h-12 flex-wrap items-center gap-2 rounded-2xl px-2.5 py-2 sm:h-12 sm:flex-nowrap sm:rounded-full sm:px-3.5 sm:py-0">
-        <Search size={16} className="shrink-0 text-ink-muted" />
-        <input
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              onSubmit();
+    <div className="relative w-full min-w-0" onBlur={handleBlur}>
+      <label htmlFor={inputId} className="mb-1.5 block text-[0.8125rem] text-ink-soft">
+        Find a place
+      </label>
+
+      <div className="flex items-stretch gap-2">
+        <div
+          className={cn(
+            "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-control)] border bg-sheet px-3 transition-colors",
+            isOpen ? "border-ink" : "border-rule hover:border-rule-strong",
+          )}
+        >
+          <SearchIcon size={18} className="shrink-0 text-ink-soft" />
+          <input
+            id={inputId}
+            value={value}
+            onChange={(event) => {
+              onValueChange(event.target.value);
+              setIsOpen(true);
+              setActiveIndex(-1);
+            }}
+            onFocus={() => setIsOpen(true)}
+            onKeyDown={handleKeyDown}
+            placeholder="City name, for example Lisbon"
+            autoComplete="off"
+            spellCheck={false}
+            role="combobox"
+            aria-expanded={hasPanel}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              hasPanel && safeActive >= 0 ? `${listId}-${safeActive}` : undefined
             }
-          }}
-          placeholder="Search by city"
-          aria-label="Search city"
-          className="h-8 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted/80 md:text-[0.95rem]"
-        />
+            className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-soft"
+          />
+          {isSearching ? (
+            <span
+              className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-[1.5px] border-rule-strong border-t-ink"
+              aria-hidden="true"
+            />
+          ) : null}
+        </div>
+
         <button
           type="button"
-          onClick={onSubmit}
-          className="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-line/45 bg-card-elevated/70 px-3 text-xs font-semibold text-ink transition hover:bg-card-elevated/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          onClick={() => {
+            setIsOpen(false);
+            onSubmit();
+          }}
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-ink px-4 text-sm font-medium text-paper transition-opacity hover:opacity-85 active:opacity-70"
         >
           Search
         </button>
+
         <button
           type="button"
           onClick={onUseLocation}
-          className="inline-flex h-8 shrink-0 items-center justify-center rounded-full border border-line/40 bg-card-elevated/60 px-2.5 text-xs font-semibold text-ink transition hover:bg-card-elevated/85 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:px-3"
+          disabled={isLocating}
+          className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-rule px-3 text-sm font-medium text-ink transition-colors hover:border-rule-strong hover:bg-sheet active:bg-rule/60 disabled:opacity-60"
+          aria-label="Use my location"
+          title="Use my location"
         >
-          <LocateFixed size={14} className="sm:mr-1" />
-          <span className="hidden sm:inline">Locate me</span>
+          <LocateIcon size={18} className={isLocating ? "animate-pulse" : undefined} />
+          <span className="hidden md:inline">My location</span>
         </button>
       </div>
 
       <AnimatePresence>
-        {showDropdown ? (
+        {hasPanel ? (
           <motion.div
-            initial={{ opacity: 0, y: -8, scale: 0.985 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.99 }}
-            transition={{ duration: 0.18, ease: "easeOut" }}
-            className="absolute inset-x-0 top-[calc(100%+0.3rem)] z-20 w-auto rounded-2xl border border-line/45 bg-card/95 p-2.5 shadow-[0_16px_38px_rgb(var(--shadow)/0.26)] backdrop-blur-xl sm:rounded-3xl"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-x-0 top-[calc(100%+6px)] z-30 overflow-hidden rounded-[var(--radius-sheet)] border border-rule bg-sheet p-1.5 shadow-[var(--popover-shadow)]"
           >
-            {showRecent ? (
-              <div>
-                <p className="px-2 pb-1 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                  Recent
-                </p>
-                <ul className="space-y-1">
-                  {recentLocations.map((location) => (
-                    <li key={`${location.id}-recent`}>
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => onSelectRecent(location)}
-                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm text-ink transition hover:bg-card-elevated/90"
-                      >
-                        <span className="truncate pr-2">{locationLabel(location)}</span>
-                        <Clock3 size={14} className="text-ink-muted" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <p className="px-2.5 pb-1 pt-1.5 text-[0.8125rem] text-ink-soft">
+              {mode === "recent" ? "Recent places" : "Matching places"}
+            </p>
+
+            {mode === "suggestions" && isSearching && options.length === 0 ? (
+              <p className="px-2.5 py-2.5 text-sm text-ink-soft">Looking up places…</p>
             ) : null}
 
-            {showSuggestions ? (
-              <div className={cn(showRecent ? "mt-1 border-t border-line/35 pt-2" : "")}>
-                <p className="px-2 pb-1 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-ink-muted">
-                  Suggestions
-                </p>
-                {isSearching ? (
-                  <p className="flex items-center gap-2 px-3 py-2 text-sm text-ink-muted">
-                    <LoaderCircle size={14} className="animate-spin" />
-                    Searching...
-                  </p>
-                ) : suggestions.length > 0 ? (
-                  <ul className="space-y-1">
-                    {suggestions.map((location) => (
-                      <li key={location.id}>
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onSelectSuggestion(location)}
-                          className="w-full rounded-xl px-3 py-2 text-left text-sm text-ink transition hover:bg-card-elevated/90"
-                        >
-                          <span className="block truncate">{locationLabel(location)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : emptySuggestionLabel ? (
-                  <p className="px-3 py-2 text-sm text-ink-muted">
-                    {emptySuggestionLabel}
-                  </p>
-                ) : null}
-              </div>
+            {mode === "suggestions" &&
+            !isSearching &&
+            options.length === 0 &&
+            emptySuggestionLabel ? (
+              <p className="px-2.5 py-2.5 text-sm text-ink-soft">{emptySuggestionLabel}</p>
             ) : null}
+
+            <ul id={listId} role="listbox" aria-label="Places">
+              {options.map((location, index) => {
+                const active = index === safeActive;
+                return (
+                  <li
+                    key={`${location.id}-${mode}`}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={active}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => choose(location)}
+                    className={cn(
+                      "flex min-h-11 items-center gap-3 rounded-[var(--radius-control)] px-2.5 py-2 text-left transition-colors",
+                      active ? "bg-paper" : "",
+                    )}
+                  >
+                    {mode === "recent" ? (
+                      <ClockIcon size={16} className="shrink-0 text-ink-soft" />
+                    ) : (
+                      <PinIcon size={16} className="shrink-0 text-ink-soft" />
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.9375rem] text-ink">
+                        {location.name}
+                      </span>
+                      <span className="block truncate text-[0.8125rem] text-ink-soft">
+                        {regionLine(location)}
+                      </span>
+                    </span>
+                    {active ? (
+                      <span className="hidden text-xs text-ink-soft sm:inline">Enter</span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           </motion.div>
         ) : null}
       </AnimatePresence>
