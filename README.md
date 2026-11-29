@@ -1,39 +1,64 @@
 # Atmoxis
 
-Atmoxis is a production-quality weather web app focused on premium UX, atmospheric visuals, and practical weather intelligence.
+Atmoxis is a weather web app for checking what the next few hours and days
+hold before you head out. It reads like a printed weather almanac: warm
+paper, black ink, one signal colour and pressure-chart contours, with a sky
+drawing that moves with the current conditions.
 
-## Highlights
+The design direction, palette, type and motion rules live in
+[DESIGN.md](DESIGN.md).
 
-- Current weather with feels-like, high/low, humidity, wind, pressure, visibility, UV, cloud cover, and sunrise/sunset
-- City search with debounced autocomplete and invalid-location handling
-- Geolocation with graceful fallback when permissions are denied or unavailable
-- 24-hour forecast with animated temperature chart
-- 7-day forecast with condition-aware visuals and precipitation/daylight details
-- Air quality insights (US AQI + pollutant breakdown)
-- Human-readable weather insights (feels-like, wind, rain chance, daylight)
-- Dynamic atmospheric background based on weather condition and day/night
-- Saved and recent locations persisted locally
-- Accessible controls, responsive layout, and reduced-motion friendly behavior
+## What it shows
+
+- **Now:** place, local time, temperature and a plain sentence about the
+  conditions, an animated sky drawing for the current weather, and a sun arc
+  with the daylight left.
+- **Readings:** feels like, humidity, wind with a compass, surface pressure,
+  visibility and UV with its WHO band.
+- **Next 24 hours:** one timeline with the hour, sky, temperature line,
+  chance of rain and wind lined up in columns.
+- **The week:** seven days of low to high range bars on one shared scale.
+- **Notes:** short written summaries of feel, wind, rain and daylight.
+- **Air:** a US AQI gauge with advice for the band and six pollutants.
+- **Saved places:** one-tap switching between up to eight places.
+
+## Using it
+
+- Search by city. Arrow keys move through matches, Enter picks one and
+  Escape closes the list.
+- "My location" uses the browser's location. If that is refused or missing,
+  Atmoxis falls back to an approximate location from your IP address.
+- Switch between °C and °F, light and dark, and pause animation from the
+  header. All three are remembered on this device.
+- "Arrange sections" lets you reorder everything below the readings, with
+  move buttons or by dragging.
+
+Theme follows your system setting on first visit. Animation starts paused if
+your system asks for reduced motion.
 
 ## Stack
 
-- Next.js 16 + React 19 + TypeScript
+- Next.js 16, React 19, TypeScript
 - Tailwind CSS v4
-- Framer Motion
-- Recharts
-- Zustand (persisted local state)
-- Open-Meteo APIs (forecast, geocoding, reverse geocoding, air quality)
+- Framer Motion for transitions, value tweens and reordering
+- Zustand for preferences persisted to localStorage
+- Fraunces and IBM Plex Sans through `next/font`
+- Open-Meteo APIs for forecast, geocoding, reverse geocoding and air quality
 
-## Free APIs Used
+The charts, gauge, sun arc, contours, weather drawings and icons are plain
+SVG written for this project.
+
+## Data sources
+
+No API key is needed.
 
 - Forecast: https://api.open-meteo.com/v1/forecast
 - Geocoding: https://geocoding-api.open-meteo.com/v1/search
 - Reverse geocoding: https://geocoding-api.open-meteo.com/v1/reverse
 - Air quality: https://air-quality-api.open-meteo.com/v1/air-quality
+- Approximate location fallback: https://ipwho.is
 
-No API key is required for the current integration.
-
-## Run Locally
+## Run locally
 
 ```bash
 npm install
@@ -42,22 +67,26 @@ npm run dev
 
 Open http://localhost:3000.
 
-## Production Checks
+## Checks
 
 ```bash
 npm run lint
 npm run build
 ```
 
-## Project Structure
+## Project structure
 
-- src/app: app router layout and page entry
-- src/components/ui: shared UI primitives
-- src/components/weather: weather feature modules
-- src/lib/weather: typed API client, formatters, domain models
-- src/store: persisted client-side preferences
+- `src/app`: root layout, global styles and tokens, page entry
+- `src/components/ui`: icons and small header controls
+- `src/components/motion`: animated number
+- `src/components/weather`: the dashboard and each of its sections
+- `src/lib/weather`: typed API client, formatters and weather codes
+- `src/lib`: client preference hooks and time and path helpers
+- `src/store`: persisted preferences
 
 ## Notes
 
-- The app is built to degrade gracefully when one data source fails (for example, AQI feed unavailable while forecast still loads).
-- No secrets are exposed on the client; all integrations use free public endpoints.
+- If the air quality feed fails, its section says so and the rest of the
+  forecast still loads.
+- If a place fails to load, the last forecast stays on screen with a message
+  and a retry button.
