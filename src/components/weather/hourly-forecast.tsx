@@ -1,184 +1,275 @@
 "use client";
 
 import { motion } from "framer-motion";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { useMemo, useRef } from "react";
 
+import { ArrowDownIcon } from "@/components/ui/icons";
+import { SkyIllustration } from "@/components/weather/sky-illustration";
 import {
   formatHourLabel,
-  formatPercent,
-  formatPrecipitation,
-  formatShortTime,
-  formatTemperature,
-  formatWind,
+  type DailyForecastEntry,
   type HourlyForecastEntry,
   type TemperatureUnit,
+  toTemperatureUnit,
 } from "@/lib/weather";
-
-import { GlassPanel } from "@/components/ui/glass-panel";
-import { SectionHeading } from "@/components/ui/section-heading";
+import { minutesOfDay, smoothOpenPath } from "@/lib/time";
+import { cn } from "@/lib/utils";
 
 type HourlyForecastProps = {
   hourly: HourlyForecastEntry[];
   timezone: string;
   temperatureUnit: TemperatureUnit;
+  daily: DailyForecastEntry[];
 };
 
-type HourlyPoint = {
-  label: string;
-  fullTime: string;
-  temperature: number;
-  precipitationProbability: number;
-  precipitation: number;
-  windSpeed: number;
-  uvIndex: number;
-  condition: string;
-  isCurrentHour: boolean;
-};
+const COL = 68;
+const LINE_H = 108;
+const LINE_PAD = 26;
+const RAIN_H = 52;
+const EASE = [0.22, 1, 0.36, 1] as const;
 
-type HourlyTooltipProps = {
-  active?: boolean;
-  payload?: Array<{ payload: HourlyPoint }>;
-  temperatureUnit: TemperatureUnit;
-};
-
-function HourlyTooltip({
-  active,
-  payload,
-  temperatureUnit,
-}: HourlyTooltipProps) {
-  if (!active || !payload?.length) {
-    return null;
-  }
-
-  const point = payload[0].payload;
-
-  return (
-    <div className="w-[196px] rounded-2xl border border-line/45 bg-card/95 px-3 py-2.5 text-xs text-ink shadow-[0_14px_28px_rgb(var(--shadow)/0.22)] backdrop-blur-xl">
-      <p className="text-[0.68rem] uppercase tracking-[0.14em] text-ink-muted">
-        {point.fullTime}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-ink">
-        {formatTemperature(point.temperature, temperatureUnit)}
-      </p>
-      <p className="mt-1 text-ink-muted">{point.condition}</p>
-      <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[0.7rem] text-ink-muted">
-        <span>Rain {formatPercent(point.precipitationProbability)}</span>
-        <span>Precip {formatPrecipitation(point.precipitation)}</span>
-        <span>Wind {formatWind(point.windSpeed)}</span>
-        <span>UV {point.uvIndex.toFixed(1)}</span>
-      </div>
-    </div>
-  );
-}
-
+/*
+  One continuous timeline: hour and sky on top, the temperature line in
+  the middle, chance of rain as bars underneath. Columns share a width so
+  every row lines up, and the strip scrolls sideways on small screens.
+*/
 export function HourlyForecast({
   hourly,
   timezone,
   temperatureUnit,
+  daily,
 }: HourlyForecastProps) {
-  const chartData: HourlyPoint[] = hourly.map((entry) => ({
-    label: formatHourLabel(entry.time, timezone),
-    fullTime: formatShortTime(entry.time, timezone),
-    temperature: Math.round(entry.temperature),
-    precipitationProbability: Math.round(entry.precipitationProbability),
-    precipitation: entry.precipitation,
-    windSpeed: entry.windSpeed,
-    uvIndex: entry.uvIndex,
-    condition: entry.condition,
-    isCurrentHour: entry.isCurrentHour,
-  }));
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const width = hourly.length * COL;
+
+  const { points, path, temps } = useMemo(() => {
+    const values = hourly.map((entry) => toTemperatureUnit(entry.temperature, temperatureUnit));
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = Math.max(1, max - min);
+    const pts = values.map<[number, number]>((value, index) => [
+      index * COL + COL / 2,
+      LINE_PAD + (1 - (value - min) / span) * (LINE_H - LINE_PAD * 2),
+    ]);
+    return { points: pts, path: smoothOpenPath(pts), temps: values };
+  }, [hourly, temperatureUnit]);
+
+  const lineKey = hourly[0]?.time ?? "empty";
+
+  function scrollByColumns(columns: number) {
+    scrollerRef.current?.scrollBy({ left: columns * COL, behavior: "smooth" });
+  }
+
+  if (hourly.length === 0) {
+    return <p className="text-ink-soft">No hourly data came back for this place.</p>;
+  }
 
   return (
-    <GlassPanel as="section">
-      <SectionHeading
-        title="Hourly Forecast"
-        subtitle="Slide through the next 24 hours with richer detail"
-      />
-
-      <div className="mt-4 h-48 w-full min-w-0 rounded-2xl border border-line/35 bg-card-elevated/45 px-2 py-2 md:h-52">
-        <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={160}>
-          <AreaChart data={chartData} margin={{ top: 12, right: 8, left: -18, bottom: 0 }}>
-            <defs>
-              <linearGradient id="tempArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgb(var(--accent))" stopOpacity={0.52} />
-                <stop offset="100%" stopColor="rgb(var(--accent))" stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid
-              vertical={false}
-              stroke="rgb(var(--line) / 0.2)"
-              strokeDasharray="3 5"
-            />
-            <XAxis
-              dataKey="label"
-              tick={{ fill: "rgb(var(--ink-muted))", fontSize: 11 }}
-              tickLine={false}
-              axisLine={false}
-              interval={2}
-            />
-            <YAxis hide domain={["dataMin - 2", "dataMax + 2"]} />
-            <Tooltip
-              cursor={{ stroke: "rgb(var(--accent) / 0.45)", strokeWidth: 1 }}
-              content={
-                <HourlyTooltip temperatureUnit={temperatureUnit} />
-              }
-            />
-            <Area
-              dataKey="temperature"
-              type="monotone"
-              stroke="rgb(var(--accent))"
-              strokeWidth={2}
-              fill="url(#tempArea)"
-              animationDuration={620}
-              activeDot={{ r: 4, strokeWidth: 2, stroke: "rgb(var(--card))" }}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+    <div>
+      <div className="mb-3 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => scrollByColumns(-6)}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-rule text-ink transition-colors hover:border-rule-strong hover:bg-sheet active:bg-rule/60"
+          aria-label="Earlier hours"
+        >
+          <ArrowDownIcon size={18} className="rotate-90" />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollByColumns(6)}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-rule text-ink transition-colors hover:border-rule-strong hover:bg-sheet active:bg-rule/60"
+          aria-label="Later hours"
+        >
+          <ArrowDownIcon size={18} className="-rotate-90" />
+        </button>
       </div>
 
       <div
-        className="clean-scroll -mx-2 mt-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-2 pb-2"
-        aria-label="Hourly forecast slider"
+        ref={scrollerRef}
+        tabIndex={0}
+        role="region"
+        aria-label="Hourly forecast timeline. Scroll sideways for later hours."
+        className="clean-scroll -mx-4 snap-x snap-mandatory overflow-x-auto px-4 pb-3 [mask-image:linear-gradient(90deg,transparent,black_16px,black_calc(100%-32px),transparent)] lg:mx-0 lg:px-0"
       >
-        {hourly.map((entry, index) => (
-          <motion.article
-            key={entry.time}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.26, delay: index * 0.015 }}
-            whileHover={{ y: -2 }}
-            className="group relative min-w-[165px] snap-start overflow-hidden rounded-2xl border border-line/35 bg-gradient-to-b from-card/95 to-card-elevated/75 px-3.5 py-3 shadow-[0_10px_18px_rgb(var(--shadow)/0.1)] transition hover:border-line-strong/55"
-          >
-            <div className="absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-accent/65 to-transparent" />
-            <p className="text-xs text-ink-muted">{formatHourLabel(entry.time, timezone)}</p>
-            <p className="mt-2 flex items-center justify-between text-sm font-semibold text-ink">
-              <span>{formatTemperature(entry.temperature, temperatureUnit)}</span>
-              {entry.isCurrentHour ? (
-                <span className="rounded-full border border-accent/30 bg-accent/12 px-1.5 py-0.5 text-[0.64rem] uppercase tracking-[0.11em] text-ink-muted">
-                  Now
+        <div className="relative" style={{ width }} aria-hidden="true">
+          {/* Column backdrops: the current hour is marked, the rest highlight on hover. */}
+          <div className="absolute inset-0 flex">
+            {hourly.map((entry) => (
+              <div
+                key={entry.time}
+                className={cn(
+                  "h-full snap-start transition-colors hover:bg-sheet",
+                  entry.isCurrentHour && "bg-sheet",
+                )}
+                style={{ width: COL }}
+              />
+            ))}
+          </div>
+
+          <div className="pointer-events-none relative flex">
+            {hourly.map((entry) => (
+              <div
+                key={entry.time}
+                className="flex flex-col items-center gap-1 pt-3"
+                style={{ width: COL }}
+              >
+                <span
+                  className={cn(
+                    "tabular text-[0.8125rem]",
+                    entry.isCurrentHour ? "font-semibold text-signal" : "text-ink-soft",
+                  )}
+                >
+                  {entry.isCurrentHour ? "Now" : formatHourLabel(entry.time, timezone)}
                 </span>
-              ) : null}
-            </p>
-            <p className="mt-1 text-[0.72rem] text-ink-muted">
-              {entry.condition}
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1 text-[0.69rem] text-ink-muted">
-              <p>Rain {formatPercent(entry.precipitationProbability)}</p>
-              <p>Precip {formatPrecipitation(entry.precipitation)}</p>
-              <p>Wind {formatWind(entry.windSpeed)}</p>
-              <p>UV {entry.uvIndex.toFixed(1)}</p>
-            </div>
-          </motion.article>
-        ))}
+                <SkyIllustration
+                  theme={entry.theme}
+                  conditionCode={entry.conditionCode}
+                  isDay={isDaytimeHour(entry.time, daily)}
+                  className="h-8 w-10"
+                />
+              </div>
+            ))}
+          </div>
+
+          <svg
+            width={width}
+            height={LINE_H}
+            viewBox={`0 0 ${width} ${LINE_H}`}
+            className="pointer-events-none relative block overflow-visible"
+          >
+            <motion.path
+              key={lineKey}
+              d={path}
+              fill="none"
+              stroke="var(--ink)"
+              strokeWidth={1.5}
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.4, ease: EASE }}
+            />
+            {points.map(([x, y], index) => {
+              const entry = hourly[index];
+              return (
+                <motion.g
+                  key={`${lineKey}-${entry.time}`}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.2 + (index / points.length) * 1.1, duration: 0.3 }}
+                >
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={entry.isCurrentHour ? 4.5 : 3}
+                    fill={entry.isCurrentHour ? "var(--signal)" : "var(--paper)"}
+                    stroke={entry.isCurrentHour ? "var(--signal)" : "var(--ink)"}
+                    strokeWidth={1.5}
+                  />
+                  <text
+                    x={x}
+                    y={y - 11}
+                    textAnchor="middle"
+                    fontSize="13"
+                    fill="var(--ink)"
+                    className="tabular"
+                    style={{ fontWeight: entry.isCurrentHour ? 600 : 400 }}
+                  >
+                    {Math.round(temps[index])}°
+                  </text>
+                </motion.g>
+              );
+            })}
+          </svg>
+
+          <div className="pointer-events-none relative flex items-end" style={{ height: RAIN_H }}>
+            {hourly.map((entry, index) => {
+              const chance = Math.max(0, Math.min(100, entry.precipitationProbability));
+              return (
+                <div
+                  key={entry.time}
+                  className="flex h-full flex-col items-center justify-end"
+                  style={{ width: COL }}
+                >
+                  <span className="tabular mb-1 text-[0.75rem] text-cold">
+                    {chance >= 10 ? `${Math.round(chance)}%` : ""}
+                  </span>
+                  <motion.span
+                    key={`${lineKey}-${entry.time}`}
+                    className="block w-6 origin-bottom border-t-[1.5px] border-cold bg-cold/20"
+                    style={{ height: Math.max(2, (chance / 100) * (RAIN_H - 18)) }}
+                    initial={{ scaleY: 0 }}
+                    animate={{ scaleY: 1 }}
+                    transition={{ delay: 0.4 + index * 0.025, duration: 0.5, ease: EASE }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="pointer-events-none relative flex border-t border-rule pt-2">
+            {hourly.map((entry) => (
+              <span
+                key={entry.time}
+                className="tabular text-center text-[0.75rem] text-ink-soft"
+                style={{ width: COL }}
+              >
+                {Math.round(entry.windSpeed)} km/h
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
-    </GlassPanel>
+
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[0.8125rem] text-ink-soft">
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-px w-5 bg-ink" aria-hidden="true" />
+          Temperature
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-2.5 w-3 border-t-[1.5px] border-cold bg-cold/20" aria-hidden="true" />
+          Chance of rain
+        </span>
+        <span>Bottom row: wind speed</span>
+      </div>
+
+      <table className="sr-only">
+        <caption>Hourly forecast for the next 24 hours</caption>
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Conditions</th>
+            <th scope="col">Temperature</th>
+            <th scope="col">Chance of rain</th>
+            <th scope="col">Wind</th>
+          </tr>
+        </thead>
+        <tbody>
+          {hourly.map((entry, index) => (
+            <tr key={entry.time}>
+              <th scope="row">
+                {entry.isCurrentHour ? "Now" : formatHourLabel(entry.time, timezone)}
+              </th>
+              <td>{entry.condition}</td>
+              <td>
+                {Math.round(temps[index])}°{temperatureUnit.toUpperCase()}
+              </td>
+              <td>{Math.round(entry.precipitationProbability)}%</td>
+              <td>{Math.round(entry.windSpeed)} km/h</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
+}
+
+// Hourly entries carry no is_day flag, so compare against that date's sun times.
+function isDaytimeHour(iso: string, daily: DailyForecastEntry[]): boolean {
+  const day = daily.find((entry) => iso.startsWith(entry.date));
+  const now = minutesOfDay(iso);
+  if (!day || now === null) return true;
+  const rise = minutesOfDay(day.sunrise);
+  const set = minutesOfDay(day.sunset);
+  if (rise === null || set === null) return true;
+  return now >= rise && now < set;
 }

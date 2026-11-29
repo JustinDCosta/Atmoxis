@@ -27,11 +27,14 @@ type WeatherPreferencesState = {
   savedLocations: GeocodedLocation[];
   temperatureUnit: TemperatureUnit;
   widgetOrder: DashboardWidgetId[];
+  /** null means "follow the system reduced-motion setting". */
+  motionEnabled: boolean | null;
   setActiveLocation: (location: GeocodedLocation) => void;
   addRecentLocation: (location: GeocodedLocation) => void;
   toggleSavedLocation: (location: GeocodedLocation) => void;
   setTemperatureUnit: (unit: TemperatureUnit) => void;
   setWidgetOrder: (order: DashboardWidgetId[]) => void;
+  setMotionEnabled: (enabled: boolean) => void;
 };
 
 const MAX_RECENT = 6;
@@ -57,7 +60,8 @@ function dedupeLocations(
 
 function sanitizeWidgetOrder(order: DashboardWidgetId[]): DashboardWidgetId[] {
   const filtered = order.filter((item, index) => order.indexOf(item) === index);
-  const known = DEFAULT_WIDGET_ORDER.filter((item) => filtered.includes(item));
+  // Keep the caller's order; only drop unknown ids and append missing ones.
+  const known = filtered.filter((item) => DEFAULT_WIDGET_ORDER.includes(item));
   const missing = DEFAULT_WIDGET_ORDER.filter((item) => !known.includes(item));
 
   return [...known, ...missing];
@@ -71,6 +75,7 @@ export const useWeatherPreferences = create<WeatherPreferencesState>()(
       savedLocations: [],
       temperatureUnit: "c",
       widgetOrder: DEFAULT_WIDGET_ORDER,
+      motionEnabled: null,
       setActiveLocation: (location) => set({ activeLocation: location }),
       addRecentLocation: (location) =>
         set({
@@ -103,6 +108,7 @@ export const useWeatherPreferences = create<WeatherPreferencesState>()(
         });
       },
       setTemperatureUnit: (unit) => set({ temperatureUnit: unit }),
+      setMotionEnabled: (enabled) => set({ motionEnabled: enabled }),
       setWidgetOrder: (order) =>
         set({
           widgetOrder: sanitizeWidgetOrder(order),
@@ -117,6 +123,7 @@ export const useWeatherPreferences = create<WeatherPreferencesState>()(
         savedLocations: state.savedLocations,
         temperatureUnit: state.temperatureUnit,
         widgetOrder: state.widgetOrder,
+        motionEnabled: state.motionEnabled,
       }),
     },
   ),
