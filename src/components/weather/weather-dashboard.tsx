@@ -128,6 +128,7 @@ export function WeatherDashboard() {
   );
   const [emptySuggestionLabel, setEmptySuggestionLabel] = useState<string>();
   const [isArranging, setIsArranging] = useState(false);
+  const [failedLocation, setFailedLocation] = useState<GeocodedLocation | null>(null);
 
   const requestRef = useRef<AbortController | null>(null);
   const lastRequestedRef = useRef<GeocodedLocation | null>(null);
@@ -161,15 +162,20 @@ export function WeatherDashboard() {
         });
 
         setReport(nextReport);
+        setFailedLocation(null);
         setActiveLocation(nextReport.location);
         addRecentLocation(nextReport.location);
       } catch (caught) {
         if (controller.signal.aborted) return;
 
-        const message =
-          caught instanceof Error ? caught.message : "Failed to load weather data.";
-
-        setError(message);
+        setFailedLocation(location);
+        // Network failures surface as a bare TypeError; say what it means instead.
+        const offline = caught instanceof TypeError;
+        setError(
+          offline
+            ? "Could not reach the weather service. Check your connection and try again."
+            : `The weather service did not return a forecast for ${location.name}. Try again in a moment.`,
+        );
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
@@ -481,6 +487,16 @@ export function WeatherDashboard() {
           >
             <AlertIcon size={18} className="mt-0.5 shrink-0 text-signal" />
             <p className="flex-1">{error}</p>
+            {failedLocation ? (
+              <button
+                type="button"
+                onClick={retry}
+                className="-my-2 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 font-medium text-ink hover:bg-sheet"
+              >
+                <RefreshIcon size={16} />
+                Try again
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setError(null)}
