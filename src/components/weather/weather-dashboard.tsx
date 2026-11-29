@@ -118,6 +118,7 @@ export function WeatherDashboard() {
 
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<GeocodedLocation[]>([]);
+  const [suggestionsFor, setSuggestionsFor] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [report, setReport] = useState<WeatherReport | null>(null);
@@ -301,6 +302,7 @@ export function WeatherDashboard() {
         });
 
         setSuggestions(results);
+        setSuggestionsFor(normalizedQuery);
         setEmptySuggestionLabel(
           results.length === 0
             ? "No instant match. Press Search for a wider lookup."
@@ -343,9 +345,12 @@ export function WeatherDashboard() {
       return;
     }
 
-    let candidate = suggestions[0];
+    // Suggestions may still belong to an earlier query if Enter beats the
+    // debounce; only trust them when they were fetched for this exact text.
+    const freshSuggestions = suggestionsFor === normalized ? suggestions : [];
+    let candidate: GeocodedLocation | undefined = freshSuggestions[0];
 
-    const exactCandidate = suggestions.find(
+    const exactCandidate = freshSuggestions.find(
       (location) => formatLocation(location).toLowerCase() === normalized.toLowerCase(),
     );
 
@@ -380,7 +385,7 @@ export function WeatherDashboard() {
 
     setEmptySuggestionLabel(undefined);
     await selectLocation(candidate);
-  }, [query, selectLocation, suggestions]);
+  }, [query, selectLocation, suggestions, suggestionsFor]);
 
   const orderedWidgetIds = useMemo(() => {
     const preferred = widgetOrder.filter((id) => ALL_WIDGETS.includes(id));
@@ -491,7 +496,7 @@ export function WeatherDashboard() {
               <button
                 type="button"
                 onClick={retry}
-                className="-my-2 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 font-medium text-ink hover:bg-sheet"
+                className="-my-2.5 inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] px-2.5 font-medium text-ink hover:bg-sheet"
               >
                 <RefreshIcon size={16} />
                 Try again
@@ -500,7 +505,7 @@ export function WeatherDashboard() {
             <button
               type="button"
               onClick={() => setError(null)}
-              className="-my-2 -mr-2 inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-control)] text-ink-soft hover:bg-sheet hover:text-ink"
+              className="-my-2.5 -mr-2 inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] text-ink-soft hover:bg-sheet hover:text-ink"
               aria-label="Dismiss message"
             >
               <CloseIcon size={16} />
