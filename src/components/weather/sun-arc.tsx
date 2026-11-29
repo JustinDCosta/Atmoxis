@@ -80,7 +80,7 @@ export function SunArc({ now, sunrise, sunset, timezone }: SunArcProps) {
         <motion.path
           d={ARC}
           fill="none"
-          stroke="var(--signal)"
+          stroke={isDaylight ? "var(--signal)" : "var(--ink-soft)"}
           strokeWidth={1.5}
           vectorEffect="non-scaling-stroke"
           style={{ pathLength: progress }}

@@ -83,7 +83,7 @@ function Compass({ direction }: { direction: number }) {
   return (
     <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden="true">
       <circle cx="16" cy="16" r="14" fill="none" stroke="var(--rule-strong)" strokeWidth="1" />
-      <text x="16" y="7.5" textAnchor="middle" fontSize="5" fill="var(--ink-soft)">
+      <text x="16" y="9" textAnchor="middle" fontSize="7" fontWeight="600" fill="var(--ink-soft)">
         N
       </text>
       <motion.g
@@ -91,8 +91,8 @@ function Compass({ direction }: { direction: number }) {
         animate={{ rotate: heading }}
         transition={{ type: "spring", stiffness: 60, damping: 9, delay: 0.5 }}
       >
-        <path d="M16 6 19.5 18h-7L16 6Z" fill="var(--signal)" />
-        <path d="M16 26 12.5 18h7L16 26Z" fill="var(--rule-strong)" />
+        <path d="M16 11 19 18h-6L16 11Z" fill="var(--signal)" />
+        <path d="M16 25 13 18h6L16 25Z" fill="var(--rule-strong)" />
       </motion.g>
     </svg>
   );
