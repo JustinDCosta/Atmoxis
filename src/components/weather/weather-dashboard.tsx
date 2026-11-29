@@ -11,10 +11,6 @@ import {
 } from "react";
 
 import {
-  buildDaylightSummary,
-  buildFeelsLikeSummary,
-  buildRainSummary,
-  buildWindSummary,
   fetchApproximateLocation,
   fetchWeatherReport,
   formatShortTime,
@@ -33,6 +29,8 @@ import { AirQualityCard } from "@/components/weather/air-quality-card";
 import { CurrentConditions } from "@/components/weather/current-conditions";
 import { DailyForecast } from "@/components/weather/daily-forecast";
 import { DashboardSkeleton } from "@/components/weather/dashboard-skeleton";
+import { FieldNotes } from "@/components/weather/field-notes";
+import { SavedPlaces } from "@/components/weather/saved-places";
 import { HourlyForecast } from "@/components/weather/hourly-forecast";
 import { ReadingsStrip } from "@/components/weather/readings-strip";
 import { SectionFrame } from "@/components/weather/section-frame";
@@ -423,31 +421,18 @@ export function WeatherDashboard() {
           temperatureUnit={temperatureUnit}
         />
       ),
-      insights: (
-        <ul className="space-y-2 text-ink">
-          <li>{buildFeelsLikeSummary(report)}</li>
-          <li>{buildWindSummary(report)}</li>
-          <li>{buildRainSummary(report)}</li>
-          <li>{buildDaylightSummary(report)}</li>
-        </ul>
-      ),
+      insights: <FieldNotes report={report} />,
       "air-quality": <AirQualityCard airQuality={report.airQuality} />,
       saved: (
-        <div className="flex flex-wrap gap-2">
-          {savedLocations.map((location) => (
-            <button
-              key={location.id}
-              type="button"
-              onClick={() => void selectLocation(location)}
-              className="min-h-11 rounded-[var(--radius-control)] border border-rule px-3 text-sm"
-            >
-              {location.name}
-            </button>
-          ))}
-        </div>
+        <SavedPlaces
+          places={savedLocations}
+          current={report.location}
+          onOpen={(location) => void selectLocation(location)}
+          onRemove={toggleSavedLocation}
+        />
       ),
     };
-  }, [report, savedLocations, selectLocation, temperatureUnit]);
+  }, [report, savedLocations, selectLocation, temperatureUnit, toggleSavedLocation]);
 
   const statusText = isLoading && report ? "Updating the forecast…" : locationHint;
 
