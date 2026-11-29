@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { BookmarkIcon } from "@/components/ui/icons";
-import { Isobars } from "@/components/weather/isobars";
+import { IsobarLabel, Isobars } from "@/components/weather/isobars";
 import { SkyIllustration } from "@/components/weather/sky-illustration";
 import { SunArc } from "@/components/weather/sun-arc";
 import {
@@ -133,10 +133,8 @@ export function CurrentConditions({
         }}
         className="sheet relative overflow-hidden lg:col-span-5"
       >
-        <Isobars
-          pressure={current.pressure}
-          className="pointer-events-none absolute inset-0 h-full w-full"
-        />
+        <Isobars className="pointer-events-none absolute inset-0 h-full w-full" />
+        <IsobarLabel pressure={current.pressure} />
         <div className="relative flex flex-col items-center px-5 pb-5 pt-6 sm:px-8">
           <SkyIllustration
             theme={current.theme}

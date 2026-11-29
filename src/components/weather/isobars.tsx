@@ -6,7 +6,6 @@ import { useMemo } from "react";
 import { smoothClosedPath } from "@/lib/time";
 
 type IsobarsProps = {
-  pressure: number;
   className?: string;
 };
 
@@ -31,10 +30,10 @@ function ringPoints(ring: number): [number, number][] {
 }
 
 /*
-  Pressure-chart contours: the identity motif from DESIGN.md. Only the
-  innermost ring is labelled, with the real current pressure.
+  Pressure-chart contours: the identity motif from DESIGN.md. The panel
+  is labelled with the real current pressure by IsobarLabel.
 */
-export function Isobars({ pressure, className }: IsobarsProps) {
+export function Isobars({ className }: IsobarsProps) {
   const paths = useMemo(
     () => Array.from({ length: RINGS }, (_, ring) => smoothClosedPath(ringPoints(ring))),
     [],
@@ -62,20 +61,21 @@ export function Isobars({ pressure, className }: IsobarsProps) {
             transition={{ duration: 1.6, delay: 0.2 + ring * 0.12, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
-        <motion.text
-          x={CENTER[0] - 54}
-          y={CENTER[1] + 4}
-          textAnchor="end"
-          fill="var(--cold)"
-          fontSize="11"
-          className="tabular"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.1, duration: 0.6 }}
-        >
-          {Math.round(pressure)}
-        </motion.text>
       </g>
     </svg>
+  );
+}
+
+/** Corner label for the contour panel, carrying the real pressure reading. */
+export function IsobarLabel({ pressure }: { pressure: number }) {
+  return (
+    <motion.p
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: 1.1, duration: 0.6 }}
+      className="tabular absolute left-4 top-3 text-[0.75rem] text-cold"
+    >
+      {Math.round(pressure)} hPa
+    </motion.p>
   );
 }

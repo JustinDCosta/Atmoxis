@@ -8,7 +8,7 @@ type MotionToggleProps = {
   onChange: (enabled: boolean) => void;
 };
 
-// Pause control for the looping sky and chart animations (R-39).
+// Pause control for the looping sky and chart animations.
 export function MotionToggle({ enabled, onChange }: MotionToggleProps) {
   return (
     <button

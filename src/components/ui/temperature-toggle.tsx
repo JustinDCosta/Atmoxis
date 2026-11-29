@@ -18,7 +18,7 @@ const UNITS: { value: TemperatureUnit; label: string; name: string }[] = [
 export function TemperatureToggle({ unit, onChange }: TemperatureToggleProps) {
   return (
     <div
-      className="relative inline-flex h-11 items-stretch rounded-[var(--radius-control)] border border-rule p-1"
+      className="relative inline-flex h-11 items-stretch rounded-[var(--radius-control)] border border-rule"
       role="group"
       aria-label="Temperature unit"
     >
@@ -32,14 +32,14 @@ export function TemperatureToggle({ unit, onChange }: TemperatureToggleProps) {
             aria-pressed={active}
             aria-label={option.name}
             className={cn(
-              "relative min-w-10 px-2 text-sm font-medium transition-colors",
+              "relative min-w-11 px-2 text-sm font-medium transition-colors",
               active ? "text-paper" : "text-ink-soft hover:text-ink",
             )}
           >
             {active ? (
               <motion.span
                 layoutId="unit-thumb"
-                className="absolute inset-0 rounded-[4px] bg-ink"
+                className="absolute inset-1 rounded-[4px] bg-ink"
                 transition={{ type: "spring", stiffness: 520, damping: 38 }}
               />
             ) : null}

@@ -71,7 +71,7 @@ body {
     color 400ms var(--ease-out);
 }
 
-/* Controls announce themselves (R-39). */
+/* Every enabled control shows a pointer; disabled ones say so. */
 a[href],
 button:not(:disabled),
 summary,
