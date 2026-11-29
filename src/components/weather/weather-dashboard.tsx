@@ -247,15 +247,19 @@ export function WeatherDashboard() {
     if (hasBooted.current) return;
     hasBooted.current = true;
 
-    if (activeLocation) {
+    // Read the store directly: during hydration the hook still returns the
+    // initial state, which would hide the saved place.
+    const savedLocation = useWeatherPreferences.getState().activeLocation;
+
+    if (savedLocation) {
       setLocationHint("Showing the last place you looked at.");
-      void loadLocation(activeLocation);
-      setQuery(formatLocation(activeLocation));
+      void loadLocation(savedLocation);
+      setQuery(formatLocation(savedLocation));
       return;
     }
 
     void requestCurrentLocation();
-  }, [activeLocation, loadLocation, requestCurrentLocation]);
+  }, [loadLocation, requestCurrentLocation]);
 
   useEffect(() => {
     if (suppressQuerySearchRef.current) {
