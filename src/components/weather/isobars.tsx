@@ -63,9 +63,9 @@ export function Isobars({ pressure, className }: IsobarsProps) {
           />
         ))}
         <motion.text
-          x={CENTER[0]}
-          y={CENTER[1] - 30}
-          textAnchor="middle"
+          x={CENTER[0] - 54}
+          y={CENTER[1] + 4}
+          textAnchor="end"
           fill="var(--cold)"
           fontSize="11"
           className="tabular"

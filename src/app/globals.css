@@ -92,6 +92,11 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* The search field draws its focus ring on the whole field box instead. */
+.field-input:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--signal) 28%, transparent);
 }

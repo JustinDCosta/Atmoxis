@@ -109,7 +109,7 @@ export function SearchInput({
       <div className="flex items-stretch gap-2">
         <div
           className={cn(
-            "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-control)] border bg-sheet px-3 transition-colors",
+            "flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-control)] border bg-sheet px-3 transition-colors has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-signal has-[input:focus-visible]:outline",
             isOpen ? "border-ink" : "border-rule hover:border-rule-strong",
           )}
         >
@@ -122,7 +122,10 @@ export function SearchInput({
               setIsOpen(true);
               setActiveIndex(-1);
             }}
-            onFocus={() => setIsOpen(true)}
+            onFocus={() => {
+              setIsOpen(true);
+              setActiveIndex(-1);
+            }}
             onKeyDown={handleKeyDown}
             placeholder="City name, for example Lisbon"
             autoComplete="off"
@@ -134,7 +137,7 @@ export function SearchInput({
             aria-activedescendant={
               hasPanel && safeActive >= 0 ? `${listId}-${safeActive}` : undefined
             }
-            className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink outline-none placeholder:text-ink-soft"
+            className="field-input h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ink placeholder:text-ink-soft"
           />
           {isSearching ? (
             <span
