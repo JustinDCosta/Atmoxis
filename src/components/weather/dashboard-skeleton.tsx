@@ -1,32 +1,44 @@
-import { GlassPanel } from "@/components/ui/glass-panel";
+// Loading state shaped like the real page so nothing jumps when data lands.
+function Block({ className }: { className: string }) {
+  return <div className={`shimmer bg-rule/70 ${className}`} />;
+}
 
 export function DashboardSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-4">
-      <GlassPanel className="space-y-4">
-        <div className="h-5 w-44 rounded bg-line/40 shimmer" />
-        <div className="h-12 w-36 rounded-xl bg-line/40 shimmer" />
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {Array.from({ length: 10 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-16 rounded-2xl border border-line/35 bg-card-elevated/55 shimmer"
-            />
-          ))}
+    <div role="status" aria-live="polite" className="pb-10 pt-8 lg:pt-12">
+      <span className="sr-only">Loading the forecast</span>
+
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12" aria-hidden="true">
+        <div className="lg:col-span-7 lg:pt-4">
+          <Block className="h-4 w-48" />
+          <Block className="mt-4 h-11 w-64 max-w-full" />
+          <Block className="mt-2 h-4 w-40" />
+          <Block className="mt-8 h-32 w-44" />
+          <Block className="mt-6 h-5 w-full max-w-md" />
+          <Block className="mt-2 h-5 w-3/4 max-w-sm" />
         </div>
-      </GlassPanel>
+        <div className="sheet h-72 lg:col-span-5 lg:h-auto" />
+      </div>
 
-      <GlassPanel className="space-y-4">
-        <div className="h-5 w-36 rounded bg-line/40 shimmer" />
-        <div className="h-44 w-full rounded-2xl border border-line/35 bg-card-elevated/55 shimmer" />
-      </GlassPanel>
-
-      <GlassPanel className="space-y-2">
-        <div className="h-5 w-28 rounded bg-line/40 shimmer" />
-        {Array.from({ length: 7 }).map((_, index) => (
-          <div key={index} className="h-16 rounded-2xl bg-card-elevated/55 shimmer" />
+      <div
+        className="mt-10 grid grid-cols-2 gap-px border-y border-rule bg-rule sm:grid-cols-3 lg:grid-cols-6"
+        aria-hidden="true"
+      >
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="bg-paper px-4 py-5">
+            <Block className="h-3 w-16" />
+            <Block className="mt-3 h-7 w-14" />
+            <Block className="mt-3 h-3 w-20" />
+          </div>
         ))}
-      </GlassPanel>
+      </div>
+
+      <div className="mt-12 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:gap-8" aria-hidden="true">
+        <div className="lg:col-span-3">
+          <Block className="h-7 w-40" />
+        </div>
+        <Block className="h-56 lg:col-span-9" />
+      </div>
     </div>
   );
 }

@@ -41,25 +41,11 @@
   --color-cold: var(--cold);
   --color-signal: var(--signal);
 
-  /* Older names still used by a few components during the move. */
-  --color-bg: var(--paper);
-  --color-ink-muted: var(--ink-soft);
-  --color-line: var(--rule-strong);
-  --color-line-strong: var(--rule-strong);
-  --color-card: var(--sheet);
-  --color-card-elevated: var(--sheet);
-  --color-accent: var(--signal);
-  --color-accent-soft: var(--signal);
-  --color-danger: var(--signal);
-  --color-success: var(--cold);
-
   --font-sans: var(--font-plex), "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-fraunces), Georgia, serif;
 
   --radius-control: 6px;
   --radius-sheet: 14px;
-
-  --animate-spin-slow: spin 60s linear infinite;
 }
 
 * {
@@ -124,12 +110,6 @@ button:disabled {
   background-color: var(--sheet);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
-}
-
-/* Kept flat so older panels read as paper while they are replaced. */
-.glass {
-  background-color: var(--sheet);
-  border: 1px solid var(--rule);
 }
 
 .clean-scroll {
