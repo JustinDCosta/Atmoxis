@@ -30,10 +30,11 @@ import {
 
 import { AlertIcon, CloseIcon, RefreshIcon } from "@/components/ui/icons";
 import { AirQualityCard } from "@/components/weather/air-quality-card";
-import { CurrentWeatherCard } from "@/components/weather/current-weather-card";
+import { CurrentConditions } from "@/components/weather/current-conditions";
 import { DailyForecast } from "@/components/weather/daily-forecast";
 import { DashboardSkeleton } from "@/components/weather/dashboard-skeleton";
 import { HourlyForecast } from "@/components/weather/hourly-forecast";
+import { ReadingsStrip } from "@/components/weather/readings-strip";
 import { SectionFrame } from "@/components/weather/section-frame";
 import { SiteHeader } from "@/components/weather/site-header";
 import {
@@ -527,16 +528,19 @@ export function WeatherDashboard() {
 
         {report ? (
           <>
-            <div id="now" className="scroll-mt-6 py-8">
-              <CurrentWeatherCard
+            <section id="now" aria-label="Current conditions" className="scroll-mt-6 pb-10 pt-8 lg:pt-12">
+              <CurrentConditions
                 report={report}
+                unit={temperatureUnit}
                 isSaved={isSaved}
-                temperatureUnit={temperatureUnit}
                 onToggleSave={() => toggleSavedLocation(report.location)}
               />
-            </div>
+              <div className="mt-10">
+                <ReadingsStrip current={report.current} unit={temperatureUnit} />
+              </div>
+            </section>
 
-            <div className="flex items-center justify-between gap-4 border-t border-rule pt-4">
+            <div className="flex items-center justify-between gap-4 pb-1">
               <p className="text-sm text-ink-soft">
                 {isArranging
                   ? "Move sections with the arrows, or drag the handle."
