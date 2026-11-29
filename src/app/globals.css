@@ -1,64 +1,70 @@
 @import "tailwindcss";
 
+/*
+  Tokens follow DESIGN.md: paper and ink neutrals, one cold blue,
+  one signal accent. Values are swapped per theme on <html data-theme>.
+*/
 :root {
   color-scheme: light;
-  --background: 236 244 253;
-  --ink: 24 38 57;
-  --ink-muted: 88 107 133;
-  --line: 144 167 196;
-  --line-strong: 101 141 188;
-  --card: 255 255 255;
-  --card-elevated: 244 249 255;
-  --accent: 30 112 201;
-  --accent-soft: 207 137 55;
-  --danger: 196 58 58;
-  --success: 25 143 99;
-  --shadow: 56 83 116;
-  --bg-start: 248 252 255;
-  --bg-end: 223 236 250;
-  --mesh-opacity: 0.12;
-  --radius-xl: 28px;
-  --radius-lg: 20px;
+  --paper: #f2eee5;
+  --sheet: #faf8f3;
+  --ink: #191c1f;
+  --ink-soft: #55595e;
+  --rule: #d8d1c3;
+  --rule-strong: #b9b09f;
+  --cold: #2c5874;
+  --signal: #b83e0b;
+  --popover-shadow: 0 18px 40px -18px rgb(25 28 31 / 0.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: 7 18 34;
-  --ink: 244 249 255;
-  --ink-muted: 198 215 234;
-  --line: 118 154 192;
-  --line-strong: 165 208 244;
-  --card: 14 33 56;
-  --card-elevated: 22 46 74;
-  --accent: 84 205 255;
-  --accent-soft: 254 193 112;
-  --danger: 255 124 124;
-  --success: 101 229 176;
-  --shadow: 3 11 24;
-  --bg-start: 12 27 47;
-  --bg-end: 7 18 32;
-  --mesh-opacity: 0.09;
+  --paper: #0f1215;
+  --sheet: #161a1e;
+  --ink: #ece7dc;
+  --ink-soft: #a6a29a;
+  --rule: #2b3036;
+  --rule-strong: #434a52;
+  --cold: #86b0cd;
+  --signal: #f07b45;
+  --popover-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
-  --color-bg: rgb(var(--background));
-  --color-ink: rgb(var(--ink));
-  --color-ink-muted: rgb(var(--ink-muted));
-  --color-line: rgb(var(--line));
-  --color-line-strong: rgb(var(--line-strong));
-  --color-card: rgb(var(--card));
-  --color-card-elevated: rgb(var(--card-elevated));
-  --color-accent: rgb(var(--accent));
-  --color-accent-soft: rgb(var(--accent-soft));
-  --color-danger: rgb(var(--danger));
-  --color-success: rgb(var(--success));
-  --font-sans: var(--font-manrope);
-  --font-display: var(--font-syne);
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-cold: var(--cold);
+  --color-signal: var(--signal);
+
+  /* Older names still used by a few components during the move. */
+  --color-bg: var(--paper);
+  --color-ink-muted: var(--ink-soft);
+  --color-line: var(--rule-strong);
+  --color-line-strong: var(--rule-strong);
+  --color-card: var(--sheet);
+  --color-card-elevated: var(--sheet);
+  --color-accent: var(--signal);
+  --color-accent-soft: var(--signal);
+  --color-danger: var(--signal);
+  --color-success: var(--cold);
+
+  --font-sans: var(--font-plex), "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  --radius-control: 6px;
+  --radius-sheet: 14px;
+
+  --animate-spin-slow: spin 60s linear infinite;
 }
 
 * {
   box-sizing: border-box;
-  border-color: rgb(var(--line) / 0.24);
+  border-color: var(--rule);
 }
 
 html,
@@ -69,132 +75,245 @@ body {
 }
 
 body {
-  background: linear-gradient(
-    180deg,
-    rgb(var(--bg-start)),
-    rgb(var(--bg-end))
-  );
-  color: rgb(var(--ink));
-  font-family: var(--font-manrope), "Segoe UI", sans-serif;
-  line-height: 1.4;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-plex), "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
   min-height: 100vh;
+  transition:
+    background-color 400ms var(--ease-out),
+    color 400ms var(--ease-out);
+}
+
+/* Controls announce themselves (R-39). */
+a[href],
+button:not(:disabled),
+summary,
+select,
+label[for],
+[role="button"],
+[role="switch"],
+[role="option"] {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--signal) 28%, transparent);
 }
 
 .display-type {
-  font-family: var(--font-syne), "Segoe UI", sans-serif;
-  letter-spacing: -0.03em;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-optical-sizing: auto;
+  letter-spacing: -0.02em;
 }
 
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet {
+  background-color: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sheet);
+}
+
+/* Kept flat so older panels read as paper while they are replaced. */
 .glass {
-  background: linear-gradient(
-    160deg,
-    rgb(var(--card) / 0.86),
-    rgb(var(--card-elevated) / 0.72)
-  );
-  border: 1px solid rgb(var(--line) / 0.3);
-  box-shadow:
-    0 12px 28px rgb(var(--shadow) / 0.22),
-    inset 0 1px 0 rgb(255 255 255 / 0.22);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
-
-.shimmer {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(
-    95deg,
-    transparent,
-    rgb(255 255 255 / 0.16) 48%,
-    transparent
-  );
-  animation: shimmer 1.8s ease-in-out infinite;
-}
-
-.bg-mesh {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgb(255 255 255 / 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px);
-  background-size: 52px 52px;
-  mask-image: radial-gradient(circle at center, black 36%, transparent 100%);
-  opacity: var(--mesh-opacity);
+  background-color: var(--sheet);
+  border: 1px solid var(--rule);
 }
 
 .clean-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(var(--line) / 0.5) transparent;
+  scrollbar-color: var(--rule-strong) transparent;
 }
 
 .clean-scroll::-webkit-scrollbar {
-  height: 8px;
-}
-
-.clean-scroll::-webkit-scrollbar-track {
-  background: transparent;
+  height: 6px;
 }
 
 .clean-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    rgb(var(--line) / 0.42),
-    rgb(var(--line-strong) / 0.5)
-  );
+  background: var(--rule-strong);
 }
 
-@keyframes shimmer {
-  100% {
-    transform: translateX(100%);
-  }
+/* Loading skeleton: a slow breathe instead of a shimmer sweep. */
+.shimmer {
+  animation: breathe 1.8s ease-in-out infinite;
 }
 
-@keyframes drift {
+@keyframes breathe {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
   }
-
   50% {
-    transform: translate3d(12px, -10px, 0) scale(1.04);
+    opacity: 0.55;
   }
 }
 
-@keyframes drift-slow {
+/* ---------- Sky illustration loops ---------- */
+
+@keyframes cloud-drift {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translateX(0);
   }
-
   50% {
-    transform: translate3d(-14px, 8px, 0) scale(1.06);
+    transform: translateX(10px);
   }
 }
 
-.animate-drift {
-  animation: drift 18s ease-in-out infinite;
+@keyframes cloud-drift-back {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(-8px);
+  }
 }
 
-.animate-drift-slow {
-  animation: drift-slow 24s ease-in-out infinite;
+@keyframes fall {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(46px);
+    opacity: 0;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .shimmer::after {
-    animation: none;
+@keyframes flake {
+  0% {
+    transform: translate(0, -10px);
+    opacity: 0;
   }
+  20% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate(5px, 20px);
+  }
+  100% {
+    transform: translate(-3px, 52px);
+    opacity: 0;
+  }
+}
 
-  .animate-drift,
-  .animate-drift-slow {
-    animation: none !important;
+@keyframes flash {
+  0%,
+  86%,
+  92%,
+  100% {
+    opacity: 0;
   }
+  88%,
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes band-slide {
+  0%,
+  100% {
+    transform: translateX(-10px);
+  }
+  50% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes isobar-drift {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(4deg) scale(1.03);
+  }
+}
+
+.sky-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 60s linear infinite;
+}
+
+.sky-cloud {
+  animation: cloud-drift 11s ease-in-out infinite;
+}
+
+.sky-cloud-back {
+  animation: cloud-drift-back 15s ease-in-out infinite;
+}
+
+.sky-drop {
+  animation: fall 1.4s linear infinite;
+}
+
+.sky-flake {
+  animation: flake 4.2s linear infinite;
+}
+
+.sky-bolt {
+  animation: flash 6s linear infinite;
+}
+
+.sky-band {
+  animation: band-slide 9s ease-in-out infinite;
+}
+
+.sky-star {
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+
+.isobar-field {
+  transform-origin: 70% 40%;
+  animation: isobar-drift 40s ease-in-out infinite;
+}
+
+/*
+  Motion switch. The header toggle and prefers-reduced-motion both land
+  here through <html data-motion>, set before first paint.
+*/
+:root[data-motion="off"] *:not(.sky-anim),
+:root[data-motion="off"] *::before,
+:root[data-motion="off"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/*
+  Looping sky pieces freeze in place rather than jumping to their last
+  frame, so paused rain still shows drops (they carry negative delays).
+*/
+:root[data-motion="off"] .sky-anim {
+  animation-play-state: paused !important;
 }

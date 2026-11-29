@@ -26,7 +26,6 @@ import type { GeocodedLocation, WeatherReport } from "@/lib/weather";
 import { cn } from "@/lib/utils";
 
 import { AirQualityCard } from "@/components/weather/air-quality-card";
-import { AtmosphericBackdrop } from "@/components/weather/atmospheric-backdrop";
 import { CurrentWeatherCard } from "@/components/weather/current-weather-card";
 import { DailyForecast } from "@/components/weather/daily-forecast";
 import { DashboardSkeleton } from "@/components/weather/dashboard-skeleton";
@@ -481,11 +480,6 @@ export function WeatherDashboard() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden py-5 md:py-8">
-      <AtmosphericBackdrop
-        theme={report?.current.theme ?? "cloudy"}
-        isDay={report?.current.isDay ?? true}
-      />
-
       <div className="relative mx-auto flex w-full max-w-[1060px] min-w-0 flex-col gap-4 px-4 md:gap-5 md:px-6">
         <header className="glass rounded-[var(--radius-xl)] p-4 md:p-5">
           <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
