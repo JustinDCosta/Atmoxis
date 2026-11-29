@@ -194,7 +194,7 @@ button:disabled {
     opacity: 1;
   }
   100% {
-    transform: translateY(46px);
+    transform: translateY(34px);
     opacity: 0;
   }
 }

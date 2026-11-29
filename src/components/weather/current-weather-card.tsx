@@ -16,7 +16,7 @@ import type { WeatherReport } from "@/lib/weather";
 
 import { GlassPanel } from "@/components/ui/glass-panel";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { WeatherGlyph } from "@/components/weather/weather-glyph";
+import { SkyIllustration } from "@/components/weather/sky-illustration";
 
 type CurrentWeatherCardProps = {
   report: WeatherReport;
@@ -79,7 +79,7 @@ export function CurrentWeatherCard({
 
       <div className="mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
-          <WeatherGlyph theme={current.theme} isDay={current.isDay} size={42} />
+          <SkyIllustration theme={current.theme} conditionCode={current.conditionCode} isDay={current.isDay} animated className="h-24 w-28 shrink-0" />
           <div>
             <p className="display-type text-5xl font-semibold text-ink md:text-6xl">
               {formatTemperature(current.temperature, temperatureUnit)}
