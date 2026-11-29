@@ -60,7 +60,8 @@ function dedupeLocations(
 
 function sanitizeWidgetOrder(order: DashboardWidgetId[]): DashboardWidgetId[] {
   const filtered = order.filter((item, index) => order.indexOf(item) === index);
-  const known = DEFAULT_WIDGET_ORDER.filter((item) => filtered.includes(item));
+  // Keep the caller's order; only drop unknown ids and append missing ones.
+  const known = filtered.filter((item) => DEFAULT_WIDGET_ORDER.includes(item));
   const missing = DEFAULT_WIDGET_ORDER.filter((item) => !known.includes(item));
 
   return [...known, ...missing];
