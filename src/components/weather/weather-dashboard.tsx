@@ -411,6 +411,7 @@ export function WeatherDashboard() {
       hourly: (
         <HourlyForecast
           hourly={report.hourly}
+          daily={report.daily}
           timezone={report.location.timezone}
           temperatureUnit={temperatureUnit}
         />
